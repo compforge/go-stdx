@@ -10,7 +10,8 @@ Subpackages mirror stdlib naming so call sites read like the standard library th
 
 | package | what | why not stdlib / a lib |
 |---|---|---|
-| `iterx` | `NewLoadingIterator`, `Batch`, `LoadingSource`, `UniqueKeys` — lazy pages, stream batching, keyed lookup and identity deduplication | stdlib defines the iteration protocol; it does not load or look up external data |
+| `iox` | `ReadAll(r, limit)` reads the complete input and returns `ErrTooLarge` if it exceeds the byte limit | `io.LimitReader` reports EOF at the limit even when more data remains |
+| `iterx` | `NewLoadingIterator`, `Only`, `Batch`, `LoadingSource`, `UniqueKeys` — lazy pages, stream batching, keyed lookup and identity deduplication | stdlib defines the iteration protocol; it does not load or look up external data |
 | `slicesx` | `Uniq`, `UniqBy` — first-occurrence, order-preserving dedup | the "seen map" loop everyone re-writes; stdlib's `slices` has no transform family |
 | `stringsx` | `Truncate` / `TruncateEllipsis` — byte-budget cuts; `FirstNonBlank`; `SplitAndTrim` | the log-truncation and human-written-list helpers every service re-writes (`cmp.Or` covers non-empty, not non-blank) |
 | `osx` | `EnvStr` / `EnvBool` / `EnvInt` / `EnvInt64` / `EnvDuration` — typed env lookups with defaults; `WriteFileAtomic` — temp+rename write | config-from-env boilerplate in every service; `os.WriteFile` can leave readers a torn file |
@@ -78,6 +79,11 @@ iterator. A fetched page cursor is not a processed-item checkpoint: after an ear
 break it may be ahead of the items actually consumed. Cross-round checkpoints and
 business retries belong to the caller. A nil loader returns nil, which must not
 be ranged.
+
+Use `item, err := iterx.Only(items)` when a query must return exactly one item.
+A nil or empty sequence returns `iterx.ErrEmpty`. A second item, even a duplicate,
+returns `iterx.ErrMultiple` immediately. An upstream error after the first item
+is returned unchanged because uniqueness is still unknown.
 
 See the [executable example](iterx/example_test.go).
 
